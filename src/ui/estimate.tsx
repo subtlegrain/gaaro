@@ -41,6 +41,7 @@ export function EstimateScreen(props: { onPreview: (it: WallItem) => void; onQuo
       </section>
 
       <Result item={draft} onPreview={props.onPreview} goRates={props.goRates} />
+      <LiveBar item={draft} />
 
       <div class="actions">
         <button class="btn primary big" data-testid="add" disabled={isDraftEmpty(draft)}
@@ -314,5 +315,21 @@ function JobPanel({ onPreview, onQuote, goRates }: { onPreview: (w: WallItem) =>
         </div>
       )}
     </section>
+  );
+}
+
+/** Thumb-height strip above the bottom bar: the answer stays in view while typing. */
+function LiveBar({ item }: { item: Item }) {
+  const { s, t, lang, a } = useApp();
+  if (isDraftEmpty(item)) return null;
+  const o = toOrder(estimateItem(item, a), a);
+  const c = costOrder(o, s.prices, 0, a);
+  return (
+    <button class="livebar" data-testid="livebar" onClick={() => document.querySelector('[data-testid=result]')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+      {item.kind === 'wall' && <span><b>{fmtNum(o.bricks, lang)}</b> {t('bricks')}</span>}
+      <span><b>{fmtNum(o.cementBags, lang)}</b> {t('u_bag')}</span>
+      <span><b>{fmtNum(o.sandCft, lang, 0)}</b> {t('u_cft')} {t('sand')}</span>
+      {c.total > 0 && <span class="lb-money">{fmtMoney(c.total, lang)}</span>}
+    </button>
   );
 }
