@@ -6,7 +6,7 @@ import { fmtNum, parseRupeesToPaisa } from '../core/format';
 import type { BulkUnit, Prices } from '../core/types';
 import type { Key } from '../core/i18n';
 
-function MoneyField(props: { id: string; label: string; paisa: number; onChange: (p: number) => void }) {
+export function MoneyField(props: { id: string; label: string; paisa: number; onChange: (p: number) => void }) {
   const { lang, t } = useApp();
   const show = (p: number) => (p ? fmtNum(p / 100, lang, 2).replace(/,/g, '') : '');
   const [txt, setTxt] = useState(show(props.paisa));

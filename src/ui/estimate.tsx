@@ -3,7 +3,8 @@ import { useApp } from './ctx';
 import { Chips, DimInput, NumInput } from './fields';
 import { Icon } from './icons';
 import { OPENING_PRESETS, presetMm } from '../core/presets';
-import { estimateItem, estimatePlaster, estimateSlab, estimateWall, toOrder, costOrder, costJob, THICK_INCH } from '../core/estimate';
+import { estimateItem, estimatePlaster, estimateSlab, estimateWall, toOrder, costOrder, costJob, labourBasis, THICK_INCH } from '../core/estimate';
+import { MoneyField } from './rates';
 import { cancelEdit, currentJob, editItem, isDraftEmpty, plasterFromWall, removeItem, saveDraft, uid, updateJob } from '../core/state';
 import type { Item, Kind, Opening, PlasterItem, SlabItem, WallItem, WallThick } from '../core/types';
 import { fmtMoney, fmtNum } from '../core/format';
@@ -305,11 +306,24 @@ function JobPanel({ onPreview, onQuote, goRates }: { onPreview: (w: WallItem) =>
       )}
       {job && jc && items.length > 0 && (
         <div class="totals">
-          <div class="labour">
-            <span>{t('labourDays')}</span>
-            <NumInput id="labour-days" value={job.labourDays} dec={1} suffix={t('u_day')} label={t('labourDays')}
-              onChange={(n) => set((st) => updateJob(st, job.id, { labourDays: n }))} />
-          </div>
+          <Chips label={t('labourMode')} value={job.labourMode ?? 'days'}
+            onChange={(m) => set((st) => updateJob(st, job.id, { labourMode: m }))}
+            options={(['days', 'sqft', 'thousand'] as const).map((m) => ({ v: m, label: t(('lm_' + m) as Key), testid: 'lm-' + m }))} />
+          {(job.labourMode ?? 'days') === 'days' ? (
+            <div class="labour">
+              <span>{t('labourDays')}</span>
+              <NumInput id="labour-days" value={job.labourDays} dec={1} suffix={t('u_day')} label={t('labourDays')}
+                onChange={(n) => set((st) => updateJob(st, job.id, { labourDays: n }))} />
+            </div>
+          ) : (
+            <div class="contract">
+              <MoneyField id="contract-rate" label={t(job.labourMode === 'sqft' ? 'contractRate_sqft' : 'contractRate_thousand')} paisa={job.contractRate ?? 0}
+                onChange={(p) => set((st) => updateJob(st, job.id, { contractRate: p }))} />
+              <p class="muted" data-testid="labour-basis">{job.labourMode === 'sqft'
+                ? t('basisSqft', { n: fmtNum(labourBasis(job, a).sqft, lang, 1) })
+                : t('basisBricks', { n: fmtNum(Math.round(labourBasis(job, a).bricks), lang) })}</p>
+            </div>
+          )}
           <table class="lines">
             <tbody>
               {jc.costing.lines.map((l) => (
@@ -321,6 +335,8 @@ function JobPanel({ onPreview, onQuote, goRates }: { onPreview: (w: WallItem) =>
               ))}
             </tbody>
           </table>
+          <div class="subtot"><span>{t('materialTotal')}</span><b>{fmtMoney(jc.costing.materialTotal, lang)}</b></div>
+          <div class="subtot"><span>{t('labourTotal')}</span><b data-testid="labour-total">{fmtMoney(jc.costing.labourTotal, lang)}</b></div>
           <div class="grand"><span>{t('jobTotal')}</span><b data-testid="job-total">{fmtMoney(jc.costing.total, lang)}</b></div>
           <button class="btn primary big" data-testid="make-quote" onClick={onQuote}><Icon n="share" /> {t('makeQuote')}</button>
         </div>
