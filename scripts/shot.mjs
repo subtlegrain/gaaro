@@ -7,6 +7,6 @@ p.on('console', (m) => m.type() === 'error' && console.log('CONSOLE', m.text()))
 p.on('pageerror', (e) => console.log('PAGEERR', e.message));
 await p.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
 await p.goto('http://localhost:4185/', { waitUntil: 'networkidle0' });
-if (js) { await p.evaluate(js); await new Promise((r) => setTimeout(r, 600)); }
+if (js) { await p.evaluate(`(async()=>{${js}})()`); await new Promise((r) => setTimeout(r, 600)); }
 await p.screenshot({ path: out, fullPage: true });
 await b.close();
