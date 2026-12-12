@@ -1,4 +1,4 @@
-import { useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { useApp } from './ctx';
 import { Chips, DimInput, NumInput } from './fields';
 import { Icon } from './icons';
@@ -329,7 +329,16 @@ function JobPanel({ onPreview, onQuote, goRates }: { onPreview: (w: WallItem) =>
 /** Thumb-height strip above the bottom bar: the answer stays in view while typing. */
 function LiveBar({ item }: { item: Item }) {
   const { s, t, lang, a } = useApp();
-  if (isDraftEmpty(item)) return null;
+  const [resultVisible, setResultVisible] = useState(false);
+  const empty = isDraftEmpty(item);
+  useEffect(() => {
+    const el = document.querySelector('[data-testid=result]');
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setResultVisible(e.isIntersecting), { threshold: 0.35 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [empty]);
+  if (empty || resultVisible) return null;
   const o = toOrder(estimateItem(item, a), a);
   const c = costOrder(o, s.prices, 0, a);
   return (
