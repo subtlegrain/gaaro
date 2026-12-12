@@ -279,7 +279,7 @@ function JobPanel({ onPreview, onQuote, goRates }: { onPreview: (w: WallItem) =>
                 </div>
                 <div class="it-actions">
                   <button class="btn sm" onClick={() => { set((st) => editItem(st, it.id)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Icon n="edit" size={18} /> {t('edit')}</button>
-                  {it.kind === 'wall' && <button class="btn sm" onClick={() => onPreview(it)}><Icon n="cube" size={18} /> 3D</button>}
+                  {it.kind === 'wall' && <button class="btn sm" onClick={() => onPreview(it)}><Icon n="cube" size={18} /> {t('short3d')}</button>}
                   {it.kind === 'wall' && <button class="btn sm" onClick={() => { set((st) => plasterFromWall(st, it.id)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Icon n="plaster" size={18} /> {t('plasterThis')}</button>}
                   {confirm === it.id ? (
                     <button class="btn sm danger" onClick={() => { set((st) => removeItem(st, it.id)); setConfirm(null); }}><Icon n="trash" size={18} /> {t('yesDelete')}</button>
