@@ -7,6 +7,7 @@ import { SitesScreen } from './sites';
 import { RatesScreen } from './rates';
 import { AssumptionsScreen } from './assumptions';
 import { Icon } from './icons';
+import { PreviewSheet } from './preview';
 import type { WallItem } from '../core/types';
 import { initialLang, rememberLang, type Key } from '../core/i18n';
 
@@ -55,7 +56,7 @@ function Shell() {
     { k: 'rates', icon: 'rate', key: 'nav_rates' },
     { k: 'assume', icon: 'rules', key: 'nav_assume' }
   ];
-  void preview; void quote;
+  void quote;
   return (
     <>
       <header class="top">
@@ -82,6 +83,7 @@ function Shell() {
         {tab === 'assume' && <AssumptionsScreen />}
         <footer class="disclaimer">{t('disclaimer')}</footer>
       </main>
+      {preview && <PreviewSheet item={preview} onClose={() => setPreview(null)} />}
       <nav class="bottom">
         {tabs.map((x) => (
           <button class={tab === x.k ? 'on' : ''} aria-current={tab === x.k ? 'page' : undefined} data-testid={'nav-' + x.k} onClick={() => go(x.k)}>
