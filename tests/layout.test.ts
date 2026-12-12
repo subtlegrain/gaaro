@@ -18,13 +18,23 @@ describe('wall layout', () => {
     const ys = new Set(plain.bricks.map((b) => b.y));
     expect(ys.size).toBe(Math.ceil(ftInToMm(9, 0) / 65));
   });
-  it('alternate courses are offset half a brick (stretcher bond)', () => {
-    const c0 = l.bricks.filter((b) => b.y === 0).map((b) => b.x);
-    const c1 = l.bricks.filter((b) => b.y === 65).map((b) => b.x);
-    expect(c0[0]).toBe(0);
+  it('9" wall: English bond — header course with a queen closer over every stretcher course', () => {
+    const c0 = l.bricks.filter((b) => b.y === 0);
+    const c1 = l.bricks.filter((b) => b.y === 65);
+    expect(c0.every((b) => !b.header)).toBe(true);
+    expect(c0.slice(0, 2).map((b) => b.x)).toEqual([0, 240]);
+    expect(c1.every((b) => b.header)).toBe(true);
+    // header 0–110, queen closer 120–170, headers from 180 at 120 pitch
+    expect(c1.slice(0, 4).map((b) => [b.x, b.w])).toEqual([[0, 110], [120, 50], [180, 110], [300, 110]]);
+    // no vertical joint of the header course lines up with a stretcher joint (230–240)
+    expect(c1.some((b) => b.x < 230 && b.x + b.w > 240)).toBe(true);
+  });
+  it('4" wall: stretcher bond, alternate courses offset half a brick', () => {
+    const h = layoutWall({ ...wall, thick: 'half', openings: [] }, A);
+    const c1 = h.bricks.filter((b) => b.y === 65).map((b) => b.x);
     expect(c1[0]).toBe(0);
-    expect(c1[1]).toBeCloseTo(120); // half-brick closer at the end, then full bricks
-    expect(c0[1]).toBeCloseTo(240);
+    expect(c1[1]).toBeCloseTo(120);
+    expect(h.bricks.some((b) => b.header)).toBe(false);
   });
   it('the door is a real hole: no brick overlaps it', () => {
     const o = l.openings[0];
@@ -37,8 +47,10 @@ describe('wall layout', () => {
     expect(area(l.mortar) + area(l.openings)).toBeCloseTo(wall.L * wall.H, 0);
   });
   it('drawn bricks agree with the estimate (volume method) within 3 %', () => {
-    // 9" = two wythes of stretchers; each drawn face of 230 × 55 is one brick per wythe.
-    const drawn = (area(l.bricks) / (230 * 55)) * 2;
+    // 9" English bond: a stretcher face (230 × 55) stands for 2 bricks (two wythes deep);
+    // a header face (110 × 55) is one brick laid right through the wall.
+    const str = area(l.bricks.filter((b) => !b.header)), hdr = area(l.bricks.filter((b) => b.header));
+    const drawn = (str / (230 * 55)) * 2 + hdr / (110 * 55);
     const est = estimateWall(wall, A).bricks;
     expect(Math.abs(drawn - est) / est).toBeLessThan(0.03);
   });
@@ -65,5 +77,17 @@ describe('WebGL-absent path renders the SVG elevation', () => {
     expect(svg.match(/class="b"/g)!.length).toBe(l.bricks.length);
     expect(svg.match(/class="o"/g)!.length).toBe(1);
     expect(svg).toContain('10\'-0&quot;');
+  });
+});
+
+describe('course numbering for the 3D count', () => {
+  it('every brick knows its course; 9 ft ÷ 65 mm → 43 courses', () => {
+    const l = layoutWall(wall, A);
+    expect(l.courses).toBe(43);
+    expect(l.bricks.every((b) => typeof b.c === 'number' && b.c >= 0 && b.c < 43)).toBe(true);
+    // bricks cut above the door still belong to their course
+    const above = l.bricks.filter((b) => b.y > 2133 && b.y < 2134);
+    expect(above.length).toBeGreaterThan(0);
+    expect(above.every((b) => b.c === 32)).toBe(true);
   });
 });

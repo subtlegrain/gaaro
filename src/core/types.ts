@@ -42,7 +42,7 @@ export interface SlabItem {
 
 export type Item = WallItem | PlasterItem | SlabItem;
 
-export type BulkUnit = 'tipper' | 'm3';
+export type BulkUnit = 'tipper' | 'cft';
 
 /** Every price is integer paisa; 0 means "not entered yet". */
 export interface Prices {
@@ -62,6 +62,8 @@ export interface Job {
   createdAt: number; // epoch ms
   items: Item[];
   labourDays: number;
+  labourMode?: 'days' | 'sqft' | 'thousand'; // ठेक्का: per sq ft or per 1000 bricks
+  contractRate?: number; // paisa per sq ft or per 1000 bricks
 }
 
 export const EMPTY_PRICES: Prices = {
