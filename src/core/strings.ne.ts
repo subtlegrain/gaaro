@@ -185,5 +185,10 @@ export const ne = {
   mixSub_pcc: 'पीसीसी (भुइँ)',
   mixSub_roof: 'छत ढलान',
   concreteVol: 'ढलानको आयतन {n}',
+  dimsChip: 'लम्बाइ {l} · उचाइ {h}',
+  coursesChip: '{n} लहर इँटा',
+  bricksChip: '{n} इँटा · ढोका-झ्याल घटाएर',
+  courseInfo: 'तलबाट {k} औँ लहर: अगाडि {m} वटा इँटा',
+  tapCourse: 'गन्न कुनै इँटामा थिच्नुहोस् — त्यो लहर पहेँलो हुन्छ',
   mistriLine: '{name} {phone}'
 } as const;

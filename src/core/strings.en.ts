@@ -186,5 +186,10 @@ export const en: Record<keyof typeof ne, string> = {
   mixSub_pcc: 'PCC (floor)',
   mixSub_roof: 'roof slab',
   concreteVol: 'Concrete volume {n}',
+  dimsChip: 'Length {l} · Height {h}',
+  coursesChip: '{n} brick courses',
+  bricksChip: '{n} bricks · doors and windows taken out',
+  courseInfo: 'Course {k} from the bottom: {m} bricks on the face',
+  tapCourse: 'Tap a brick to count — its course turns yellow',
   mistriLine: '{name} {phone}'
 };

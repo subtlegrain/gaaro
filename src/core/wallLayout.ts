@@ -1,11 +1,14 @@
 // Exact brick-by-brick layout of one wall face, in mm (x from left end, y up from floor).
-// Stretcher bond: every course is a run of stretchers, alternate courses shifted half a brick.
+// ½-brick (4") walls: stretcher bond, alternate courses shifted half a brick.
+// 1-brick and thicker walls: English bond — stretcher courses alternate with header courses
+// (bricks laid across the wall, face = brick width), with a queen closer after the first header
+// so vertical joints never line up.
 // Used by both the 3D preview and the SVG elevation, so both draw exactly the entered wall.
 import type { Assumptions } from './assumptions';
 import { wallThicknessMm, wythes } from './estimate';
 import type { Opening, WallItem } from './types';
 
-export interface Rect { x: number; y: number; w: number; h: number }
+export interface Rect { x: number; y: number; w: number; h: number; header?: boolean; c?: number /* course index from the floor */ }
 
 export interface WallLayout {
   L: number;
@@ -18,6 +21,7 @@ export interface WallLayout {
   mortar: Rect[];
   openings: Rect[];
   fits: boolean; // false when the openings don't fit side by side
+  courses: number;
 }
 
 /** Openings in entry order, spaced evenly along the wall, each at its sill height. */
@@ -44,11 +48,11 @@ export function subtract(a: Rect, b: Rect): Rect[] {
   const ax2 = a.x + a.w, ay2 = a.y + a.h, bx2 = b.x + b.w, by2 = b.y + b.h;
   if (b.x >= ax2 || bx2 <= a.x || b.y >= ay2 || by2 <= a.y) return [a];
   const out: Rect[] = [];
-  if (b.x > a.x) out.push({ x: a.x, y: a.y, w: b.x - a.x, h: a.h });
-  if (bx2 < ax2) out.push({ x: bx2, y: a.y, w: ax2 - bx2, h: a.h });
+  if (b.x > a.x) out.push({ ...a, x: a.x, y: a.y, w: b.x - a.x, h: a.h });
+  if (bx2 < ax2) out.push({ ...a, x: bx2, y: a.y, w: ax2 - bx2, h: a.h });
   const mx = Math.max(a.x, b.x), mx2 = Math.min(ax2, bx2);
-  if (b.y > a.y) out.push({ x: mx, y: a.y, w: mx2 - mx, h: b.y - a.y });
-  if (by2 < ay2) out.push({ x: mx, y: by2, w: mx2 - mx, h: ay2 - by2 });
+  if (b.y > a.y) out.push({ ...a, x: mx, y: a.y, w: mx2 - mx, h: b.y - a.y });
+  if (by2 < ay2) out.push({ ...a, x: mx, y: by2, w: mx2 - mx, h: ay2 - by2 });
   return out;
 }
 
@@ -65,13 +69,26 @@ export function layoutWall(w: WallItem, a: Assumptions): WallLayout {
   const { rects: openings, fits } = placeOpenings(L, H, w.openings);
   const bricks: Rect[] = [];
   const pitchX = a.brickL + j, pitchY = a.brickH + j;
-  for (let i = 0, y = 0; y < H - 0.5; i++, y += pitchY) {
-    const h = Math.min(a.brickH, H - y);
-    const off = i % 2 ? pitchX / 2 : 0;
-    for (let x = -off; x < L - 0.5; x += pitchX) {
-      const x0 = Math.max(0, x), x1 = Math.min(L, x + a.brickL);
-      if (x1 - x0 > 0.5) bricks.push({ x: x0, y, w: x1 - x0, h });
+  const english = n >= 2;
+  let c = 0;
+  const run = (y: number, h: number, start: number, len: number, pitch: number, header: boolean) => {
+    for (let x = start; x < L - 0.5; x += pitch) {
+      const x0 = Math.max(0, x), x1 = Math.min(L, x + len);
+      if (x1 - x0 > 0.5) bricks.push(header ? { x: x0, y, w: x1 - x0, h, header: true, c } : { x: x0, y, w: x1 - x0, h, c });
     }
+  };
+  for (let i = 0, y = 0; y < H - 0.5; i++, y += pitchY) {
+    c = i;
+    const h = Math.min(a.brickH, H - y);
+    if (!english) { run(y, h, i % 2 ? -pitchX / 2 : 0, a.brickL, pitchX, false); continue; }
+    if (i % 2 === 0) { run(y, h, 0, a.brickL, pitchX, false); continue; }
+    // header course: header, queen closer (half a header), then headers
+    const qc = (a.brickW - j) / 2;
+    const first = Math.min(a.brickW, L);
+    bricks.push({ x: 0, y, w: first, h, header: true, c });
+    const qx = a.brickW + j;
+    if (qx < L - 0.5) bricks.push({ x: qx, y, w: Math.min(qc, L - qx), h, header: true, c });
+    run(y, h, qx + qc + j, a.brickW, a.brickW + j, true);
   }
   return {
     L, H, T, joint: j, wythes: n,
@@ -79,6 +96,7 @@ export function layoutWall(w: WallItem, a: Assumptions): WallLayout {
     bricks: cut(bricks, openings),
     mortar: cut([{ x: 0, y: 0, w: L, h: H }], openings),
     openings,
-    fits
+    fits,
+    courses: Math.ceil(H / pitchY - 1e-9)
   };
 }
