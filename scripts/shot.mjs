@@ -1,7 +1,7 @@
 // Dev helper: screenshot the running preview at 390×844. Usage: node scripts/shot.mjs out.png [js-to-run]
 import puppeteer from 'puppeteer-core';
 const [out = '/tmp/gaaro_shot.png', js = ''] = process.argv.slice(2);
-const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--headless=new', '--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader'] });
+const b = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', args: ['--headless=new', '--no-sandbox', '--enable-unsafe-swiftshader', '--use-angle=swiftshader', '--disable-component-update', '--no-first-run'] });
 const p = await b.newPage();
 p.on('console', (m) => m.type() === 'error' && console.log('CONSOLE', m.text()));
 p.on('pageerror', (e) => console.log('PAGEERR', e.message));
