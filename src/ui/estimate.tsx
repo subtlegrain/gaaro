@@ -11,11 +11,19 @@ import { describeItem, fmtInch, fmtLen } from '../core/describe';
 import { m2ToSqft } from '../core/units';
 import type { Key } from '../core/i18n';
 
+type Patch = Partial<Omit<WallItem, 'kind'>> & Partial<Omit<PlasterItem, 'kind' | 'openings'>> & Partial<Omit<SlabItem, 'kind'>>;
+type SetDraft = (p: Patch | ((d: Item) => Patch)) => void;
+
 export function EstimateScreen(props: { onPreview: (it: WallItem) => void; onQuote: () => void; goRates: () => void }) {
   const { s, set, t, lang, a } = useApp();
   const kind = s.kind;
   const draft = s.drafts[kind];
-  const setDraft = (patch: Partial<Item>) => set((st) => ({ ...st, drafts: { ...st.drafts, [st.kind]: { ...st.drafts[st.kind], ...patch } } }));
+  const setDraft: SetDraft = (patch) =>
+    set((st) => {
+      const cur = st.drafts[st.kind];
+      const p = typeof patch === 'function' ? patch(cur) : patch;
+      return { ...st, drafts: { ...st.drafts, [st.kind]: { ...cur, ...p } } };
+    });
   const kinds: { k: Kind; icon: string }[] = [
     { k: 'wall', icon: 'wall' },
     { k: 'plaster', icon: 'plaster' },
@@ -68,7 +76,7 @@ function UnitToggle() {
   );
 }
 
-function WallForm({ d, setDraft }: { d: WallItem; setDraft: (p: Partial<WallItem>) => void }) {
+function WallForm({ d, setDraft }: { d: WallItem; setDraft: SetDraft }) {
   const { t, lang, unit } = useApp();
   const thicks: WallThick[] = ['half', 'one', 'oneHalf'];
   return (
@@ -77,7 +85,7 @@ function WallForm({ d, setDraft }: { d: WallItem; setDraft: (p: Partial<WallItem
       <DimInput id="wall-H" label={t('height')} mm={d.H} unit={unit} onChange={(H) => setDraft({ H })} />
       <Chips label={t('thickness')} value={d.thick} onChange={(thick) => setDraft({ thick })}
         options={thicks.map((k) => ({ v: k, label: fmtInch(THICK_INCH[k], lang), sub: t(('thick_' + k) as Key), testid: 'thick-' + k }))} />
-      <Openings ops={d.openings} onChange={(openings) => setDraft({ openings })} />
+      <Openings ops={d.openings} onChange={(fn) => setDraft((cur) => ({ openings: fn((cur as WallItem).openings ?? []) }))} />
       <RatioChips value={d.mortarSand} onChange={(mortarSand) => setDraft({ mortarSand })} />
     </>
   );
@@ -93,7 +101,7 @@ function RatioChips({ value, onChange }: { value: number; onChange: (n: number) 
   );
 }
 
-function PlasterForm({ d, setDraft }: { d: PlasterItem; setDraft: (p: Partial<PlasterItem>) => void }) {
+function PlasterForm({ d, setDraft }: { d: PlasterItem; setDraft: SetDraft }) {
   const { t, lang, unit } = useApp();
   return (
     <>
@@ -103,13 +111,13 @@ function PlasterForm({ d, setDraft }: { d: PlasterItem; setDraft: (p: Partial<Pl
         options={[{ v: 1, label: t('side1') }, { v: 2, label: t('side2') }]} />
       <Chips label={t('plasterT')} value={d.t} onChange={(tt) => setDraft({ t: tt })}
         options={[12, 15, 20].map((mm) => ({ v: mm, label: fmtNum(mm, lang) + ' ' + t('u_mmShort'), sub: mm === 12 ? '½"' : mm === 20 ? '¾"' : '⅝"' }))} />
-      <Openings ops={d.openings} onChange={(openings) => setDraft({ openings })} />
+      <Openings ops={d.openings} onChange={(fn) => setDraft((cur) => ({ openings: fn((cur as WallItem).openings ?? []) }))} />
       <RatioChips value={d.mortarSand} onChange={(mortarSand) => setDraft({ mortarSand })} />
     </>
   );
 }
 
-function SlabForm({ d, setDraft }: { d: SlabItem; setDraft: (p: Partial<SlabItem>) => void }) {
+function SlabForm({ d, setDraft }: { d: SlabItem; setDraft: SetDraft }) {
   const { t, lang, unit } = useApp();
   const mixes: [number, number, number][] = [[1, 2, 4], [1, 1.5, 3]];
   const isStd = mixes.some((m) => m.join() === d.mix.join());
@@ -144,16 +152,16 @@ function SlabForm({ d, setDraft }: { d: SlabItem; setDraft: (p: Partial<SlabItem
   );
 }
 
-function Openings({ ops, onChange }: { ops: Opening[]; onChange: (o: Opening[]) => void }) {
+function Openings({ ops, onChange: change }: { ops: Opening[]; onChange: (fn: (o: Opening[]) => Opening[]) => void }) {
   const { t, lang, unit } = useApp();
   const [open, setOpen] = useState<string | null>(null);
-  const add = (key: string) => {
+  const add = (key: string) => change((ops) => {
     const p = OPENING_PRESETS.find((x) => x.key === key)!;
     const same = ops.find((o) => o.preset === key && Math.abs(o.w - presetMm(p).w) < 1 && Math.abs(o.h - presetMm(p).h) < 1);
-    if (same) onChange(ops.map((o) => (o === same ? { ...o, count: o.count + 1 } : o)));
-    else onChange([...ops, { id: uid(), preset: key, ...presetMm(p), count: 1 }]);
-  };
-  const patch = (id: string, p: Partial<Opening>) => onChange(ops.map((o) => (o.id === id ? { ...o, ...p } : o)));
+    if (same) return ops.map((o) => (o === same ? { ...o, count: o.count + 1 } : o));
+    return [...ops, { id: uid(), preset: key, ...presetMm(p), count: 1 }];
+  });
+  const patch = (id: string, p: Partial<Opening>) => change((ops) => ops.map((o) => (o.id === id ? { ...o, ...p } : o)));
   return (
     <div class="openings">
       <div class="dim-label">{t('openings')} <small>{t('openingsHint')}</small></div>
@@ -177,7 +185,7 @@ function Openings({ ops, onChange }: { ops: Opening[]; onChange: (o: Opening[]) 
                   <Icon n="edit" size={16} />
                 </button>
                 <div class="stepper">
-                  <button type="button" aria-label={t('less')} onClick={() => (o.count <= 1 ? onChange(ops.filter((x) => x.id !== o.id)) : patch(o.id, { count: o.count - 1 }))}>
+                  <button type="button" aria-label={t('less')} onClick={() => (o.count <= 1 ? change((ops) => ops.filter((x) => x.id !== o.id)) : patch(o.id, { count: o.count - 1 }))}>
                     <Icon n={o.count <= 1 ? 'trash' : 'minus'} size={18} />
                   </button>
                   <output data-testid={'opcount-' + o.preset}>{fmtNum(o.count, lang)}</output>

@@ -177,3 +177,16 @@ nav.bottom button.on { color: var(--brick); box-shadow: inset 0 4px 0 var(--bric
 .livebar b { font-size: 1.2em; color: var(--brick); }
 .livebar .lb-money { font-weight: 700; }
 #app:has(.livebar) { padding-bottom: calc(140px + env(safe-area-inset-bottom)); }
+
+.sheet { position: fixed; inset: 0; z-index: 20; background: var(--paper); display: flex; flex-direction: column; max-width: 560px; margin: 0 auto; }
+.sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 2px solid var(--ink); background: var(--card); }
+.sheet-head div { display: flex; flex-direction: column; }
+.sheet-head small { color: var(--muted); }
+.stage { flex: 1; min-height: 0; position: relative; touch-action: none; }
+.stage.svg { touch-action: auto; display: flex; align-items: center; justify-content: center; padding: 12px; overflow: auto; }
+.stage.svg svg { width: 100%; height: auto; max-height: 100%; }
+.stage canvas { display: block; width: 100%; height: 100%; }
+.loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-weight: 700; margin: 0; }
+.sheet-foot { padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); border-top: 2px solid var(--ink); background: var(--card); }
+.sheet-foot p { margin: 0 0 4px; }
+.dims-3d { font-size: 1.1em; }
