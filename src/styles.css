@@ -190,3 +190,18 @@ nav.bottom button.on { color: var(--brick); box-shadow: inset 0 4px 0 var(--bric
 .sheet-foot { padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); border-top: 2px solid var(--ink); background: var(--card); }
 .sheet-foot p { margin: 0 0 4px; }
 .dims-3d { font-size: 1.1em; }
+
+.quote-body { flex: 1; overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.quote-img { width: 100%; height: auto; border: 1.5px solid var(--line); border-radius: 10px; background: #fff; }
+.loading-q { text-align: center; font-size: 2em; }
+.quote-body h3 { margin: 8px 0 0; font-size: 1em; }
+.quote-text { white-space: pre-wrap; font: inherit; font-size: .92em; background: #fff; border: 1.5px solid var(--line); border-radius: 10px; padding: 10px; margin: 0; user-select: text; }
+.print-only { display: none; }
+@media print {
+  @page { margin: 10mm; }
+  body { background: #fff; }
+  header.top, nav.bottom, main, .livebar, .toast, .sheet-head, .quote-body { display: none !important; }
+  .sheet { position: static; background: #fff; }
+  .print-only { display: block; }
+  .print-only img { width: 100%; }
+}
