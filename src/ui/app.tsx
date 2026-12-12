@@ -9,6 +9,7 @@ import { AssumptionsScreen } from './assumptions';
 import { Icon } from './icons';
 import { PreviewSheet } from './preview';
 import { QuoteSheet } from './quote';
+import { BackupCard } from './backup';
 import type { WallItem } from '../core/types';
 import { initialLang, rememberLang, type Key } from '../core/i18n';
 
@@ -50,6 +51,13 @@ function Shell() {
   const [preview, setPreview] = useState<WallItem | null>(null);
   const [quote, setQuote] = useState(false);
   const job = currentJob(s);
+  const [online, setOnline] = useState(typeof navigator === 'undefined' ? true : navigator.onLine);
+  useEffect(() => {
+    const on = () => setOnline(true), off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => { window.removeEventListener('online', on); window.removeEventListener('offline', off); };
+  }, []);
   const go = (tb: Tab) => { setTab(tb); window.scrollTo(0, 0); };
   const tabs: { k: Tab; icon: string; key: Key }[] = [
     { k: 'calc', icon: 'wall', key: 'nav_calc' },
@@ -75,10 +83,11 @@ function Shell() {
           </button>
         </div>
       </header>
+      {!online && <p class="offline-pill" data-testid="offline">{t('offline')}</p>}
       {!storageOk && <p class="warn banner">{t('storageWarn')}</p>}
       <main>
         {tab === 'calc' && <EstimateScreen onPreview={setPreview} onQuote={() => setQuote(true)} goRates={() => go('rates')} />}
-        {tab === 'sites' && <SitesScreen onOpen={() => go('calc')} />}
+        {tab === 'sites' && <SitesScreen onOpen={() => go('calc')}><BackupCard /><p class="muted install">{t('installHint')}</p></SitesScreen>}
         {tab === 'rates' && <RatesScreen />}
         {tab === 'assume' && <AssumptionsScreen />}
         <footer class="disclaimer">{t('disclaimer')}</footer>
