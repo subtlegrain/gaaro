@@ -177,6 +177,9 @@ export const ne = {
   offline: 'इन्टरनेट छैन — फोनमै चलिरहेको छ',
   installHint: 'होम स्क्रिनमा राख्न ब्राउजरको मेनुबाट "Add to Home screen" थिच्नुहोस्।',
   u_mShort: 'मि.',
+  short3d: '3D',
+  bigTextShort: 'अ+',
+  currency: 'रु',
   u_mmShort: 'मिमि',
   mistriLine: '{name} {phone}'
 } as const;
