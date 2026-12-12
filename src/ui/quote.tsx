@@ -4,7 +4,8 @@ import { Icon } from './icons';
 import { currentJob } from '../core/state';
 import { buildQuote, quoteText } from '../core/quote';
 import { layoutWall } from '../core/wallLayout';
-import { fmtNum } from '../core/format';
+import { describeItem, fmtLen } from '../core/describe';
+import type { WallItem } from '../core/types';
 import { quotePng } from './quoteCanvas';
 import { copyText, shareQuote } from './share';
 
@@ -21,7 +22,10 @@ export function QuoteSheet({ onClose }: { onClose: () => void }) {
     const walls = job.items
       .map((it, i) => ({ it, i }))
       .filter(({ it }) => it.kind === 'wall')
-      .map(({ it, i }) => ({ n: fmtNum(i + 1, lang) + '.', layout: layoutWall(it as never, a) }));
+      .map(({ it, i }) => {
+        const d = describeItem(it, lang, s.settings.unit);
+        return { n: i, title: d.title, dims: d.dims, length: fmtLen(it.L, lang, s.settings.unit), height: fmtLen((it as WallItem).H, lang, s.settings.unit), layout: layoutWall(it as WallItem, a) };
+      });
     quotePng(q, walls).then((r) => alive && setImg(r)).catch(() => alive && setImg(null));
     return () => { alive = false; };
   }, [q]);
