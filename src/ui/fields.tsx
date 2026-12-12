@@ -15,11 +15,12 @@ export function DimInput(props: { id: string; label: string; mm: number; onChang
   const { mm, unit } = props;
   const init = () => {
     const fi = mmToFtIn(mm);
-    return { ft: show(fi.ft, lang, 0), inch: show(fi.inch, lang, 1), m: show(+(mm / 1000).toFixed(3), lang, 3), ino: show(+(mm / 25.4).toFixed(1), lang, 1) };
+    return { ft: show(fi.ft, lang, 0), inch: show(fi.inch, lang, 1), m: show(+(mm / 1000).toFixed(3), lang, 3), ino: show(+(mm / 25.4).toFixed(1), lang, 1), mmv: show(Math.round(mm), lang, 0) };
   };
   const [v, setV] = useState(init);
   const parsed = (x: typeof v) => {
     if (props.inchOnly && unit === 'ftin') return ftInToMm(0, parseLooseNumber(x.ino) ?? 0);
+    if (props.inchOnly) return parseLooseNumber(x.mmv) ?? 0;
     if (unit === 'm') return (parseLooseNumber(x.m) ?? 0) * 1000;
     return ftInToMm(parseLooseNumber(x.ft) ?? 0, parseLooseNumber(x.inch) ?? 0);
   };
@@ -35,7 +36,9 @@ export function DimInput(props: { id: string; label: string; mm: number; onChang
   return (
     <div class="dim" role="group" aria-labelledby={props.id + '-l'}>
       <div class="dim-label" id={props.id + '-l'}>{props.label}</div>
-      {unit === 'm' ? (
+      {unit === 'm' && props.inchOnly ? (
+        <label class="box"><input id={props.id} inputMode="decimal" value={v.mmv} onInput={upd('mmv')} placeholder="०" /><span>{t('u_mmShort')}</span></label>
+      ) : unit === 'm' ? (
         <label class="box"><input id={props.id} inputMode="decimal" value={v.m} onInput={upd('m')} placeholder="०" /><span>{t('metre')}</span></label>
       ) : props.inchOnly ? (
         <label class="box"><input id={props.id} inputMode="decimal" value={v.ino} onInput={upd('ino')} placeholder="०" /><span>{t('inch')}</span></label>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { AppCtx, useApp } from './ctx';
-import { defaultState, hydrate, currentJob, type AppState } from '../core/state';
+import { hydrate, currentJob, type AppState } from '../core/state';
 import { load, save, storageOk } from '../store';
 import { EstimateScreen } from './estimate';
 import { SitesScreen } from './sites';
@@ -8,7 +8,7 @@ import { RatesScreen } from './rates';
 import { AssumptionsScreen } from './assumptions';
 import { Icon } from './icons';
 import type { WallItem } from '../core/types';
-import type { Key } from '../core/i18n';
+import { initialLang, rememberLang, type Key } from '../core/i18n';
 
 type Tab = 'calc' | 'sites' | 'rates' | 'assume';
 
@@ -17,13 +17,18 @@ export function App() {
   const [msg, setMsg] = useState('');
   const timer = useRef<number>(0);
   useEffect(() => {
-    load<unknown>('state').then((raw) => setS(hydrate(raw))).catch(() => setS(defaultState()));
+    const first = (raw: unknown) => {
+      const st = hydrate(raw);
+      return raw ? st : { ...st, settings: { ...st.settings, lang: initialLang() } };
+    };
+    load<unknown>('state').then((raw) => setS(first(raw))).catch(() => setS(first(null)));
   }, []);
   useEffect(() => {
     if (!s) return;
     clearTimeout(timer.current);
     timer.current = window.setTimeout(() => save('state', s), 250);
     document.documentElement.lang = s.settings.lang;
+    rememberLang(s.settings.lang);
     document.documentElement.classList.toggle('big', s.settings.big);
   }, [s]);
   if (!s) return <div class="boot" />;
@@ -59,9 +64,13 @@ function Shell() {
           <span>{job ? job.name : t('noSite')}</span>
         </button>
         <div class="top-actions">
+          <button class="tbtn" data-testid="lang" lang={s.settings.lang === 'ne' ? 'en' : 'ne'}
+            onClick={() => set((st) => ({ ...st, settings: { ...st.settings, lang: st.settings.lang === 'ne' ? 'en' : 'ne' } }))}>
+            <Icon n="lang" size={20} /> <span>{t('langToggle')}</span>
+          </button>
           <button class={'tbtn' + (s.settings.big ? ' on' : '')} aria-pressed={s.settings.big} data-testid="big-text"
             onClick={() => set((st) => ({ ...st, settings: { ...st.settings, big: !st.settings.big } }))}>
-            <b>अ+</b><span class="sr">{t('bigText')}</span>
+            <b>{t('bigTextShort')}</b><span class="sr">{t('bigText')}</span>
           </button>
         </div>
       </header>

@@ -7,7 +7,7 @@ import type { BulkUnit, Prices } from '../core/types';
 import type { Key } from '../core/i18n';
 
 function MoneyField(props: { id: string; label: string; paisa: number; onChange: (p: number) => void }) {
-  const { lang } = useApp();
+  const { lang, t } = useApp();
   const show = (p: number) => (p ? fmtNum(p / 100, lang, 2).replace(/,/g, '') : '');
   const [txt, setTxt] = useState(show(props.paisa));
   useEffect(() => {
@@ -17,7 +17,7 @@ function MoneyField(props: { id: string; label: string; paisa: number; onChange:
   return (
     <label class="field money-field">
       <span>{props.label}</span>
-      <span class="box"><em>{lang === 'ne' ? 'रु' : 'Rs'}</em>
+      <span class="box"><em>{t('currency')}</em>
         <input id={props.id} inputMode="decimal" value={txt} placeholder="०"
           onInput={(e) => { const v = (e.target as HTMLInputElement).value; setTxt(v); props.onChange(parseRupeesToPaisa(v) ?? 0); }} />
       </span>
