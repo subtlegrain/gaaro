@@ -30,7 +30,7 @@ describe('quote', () => {
   });
   it('plain text for Viber/WhatsApp', () => {
     const txt = quoteText(q);
-    expect(txt).toContain('कोटेशन — रामको घर');
+    expect(txt).toContain('लागत इस्टिमेट — रामको घर');
     expect(txt).toContain('मिति: २०८२ पुस १२');
     expect(txt).toContain('• इँटा: ८६३ गोटा × रु १८ = रु १५,५३४');
     expect(txt).toContain('जम्मा: रु २४,३३१');

@@ -119,27 +119,29 @@ function PlasterForm({ d, setDraft }: { d: PlasterItem; setDraft: SetDraft }) {
 
 function SlabForm({ d, setDraft }: { d: SlabItem; setDraft: SetDraft }) {
   const { t, lang, unit } = useApp();
-  const mixes: [number, number, number][] = [[1, 2, 4], [1, 1.5, 3]];
+  const mixes: [number, number, number][] = [[1, 3, 6], [1, 2, 4], [1, 1.5, 3]];
+  const mixSub: Record<string, string | undefined> = { '1:3:6': t('mixSub_pcc'), '1:1.5:3': t('mixSub_roof') };
   const isStd = mixes.some((m) => m.join() === d.mix.join());
   const [custom, setCustom] = useState(!isStd);
-  const thickOpts = [3, 4, 5, 6].map((i) => ({ v: Math.round(i * 25.4 * 10) / 10, label: fmtInch(i, lang) }));
+  const thickOpts = [2, 3, 4, 4.5, 5, 6].map((i) => ({ v: Math.round(i * 25.4 * 10) / 10, label: fmtInch(i, lang), testid: 'slab-t-' + i }));
   const tIsStd = thickOpts.some((o) => Math.abs(o.v - d.t) < 0.5);
   return (
     <>
       <DimInput id="sl-L" label={t('length')} mm={d.L} unit={unit} onChange={(L) => setDraft({ L })} />
       <DimInput id="sl-W" label={t('width')} mm={d.W} unit={unit} onChange={(W) => setDraft({ W })} />
-      {unit === 'ftin' && (
+      {unit === 'ftin' ? (
         <Chips label={t('thickness')} value={tIsStd ? thickOpts.find((o) => Math.abs(o.v - d.t) < 0.5)!.v : -1}
           onChange={(v) => v > 0 && setDraft({ t: v })} options={thickOpts} />
+      ) : (
+        <DimInput id="sl-T" label={t('thickness')} mm={d.t} unit={unit} inchOnly onChange={(tt) => setDraft({ t: tt })} />
       )}
-      <DimInput id="sl-T" label={unit === 'ftin' ? t('thickness') + ' (' + t('inch') + ')' : t('thickness')} mm={d.t} unit={unit} inchOnly onChange={(tt) => setDraft({ t: tt })} />
       <Chips label={t('mix')} value={custom ? 'c' : d.mix.join(':')}
         onChange={(v) => {
           if (v === 'c') { setCustom(true); return; }
           setCustom(false);
           setDraft({ mix: v.split(':').map(Number) as [number, number, number] });
         }}
-        options={[...mixes.map((m) => ({ v: m.join(':'), label: m.map((x) => fmtNum(x, lang, 1)).join(':') })), { v: 'c', label: t('mixCustom') }]} />
+        options={[...mixes.map((m) => ({ v: m.join(':'), label: m.map((x) => fmtNum(x, lang, 1)).join(':'), sub: mixSub[m.join(':')] })), { v: 'c', label: t('mixCustom') }]} />
       {custom && (
         <div class="mix-custom">
           {[0, 1, 2].map((i) => (
@@ -229,6 +231,7 @@ function Result({ item, onPreview, goRates }: { item: Item; onPreview: (w: WallI
     const r = estimateSlab(item, a);
     area = unit === 'm' ? fmtNum(r.wetM3, lang, 2) + ' ' + t('u_m3') : fmtNum(r.wetM3 * 35.3147, lang, 1) + ' ' + t('u_cft');
   }
+  const areaLabel = item.kind === 'slab' ? t('concreteVol', { n: area }) : t('netArea', { n: area });
   return (
     <section class="card result" aria-live="polite" data-testid="result">
       {over && <p class="warn">{t('overOpen')}</p>}
@@ -245,7 +248,7 @@ function Result({ item, onPreview, goRates }: { item: Item; onPreview: (w: WallI
         {o.aggM3 > 0 && <div><dt>{t('aggregate')}</dt><dd><b>{fmtNum(o.aggCft, lang, 1)}</b> {t('u_cft')} <small>{fmtNum(o.aggTipper, lang, 2)} {t('u_tipper')}</small></dd></div>}
       </dl>
       <div class="result-foot">
-        <span class="area">{t('netArea', { n: area })}</span>
+        <span class="area">{areaLabel}</span>
         {c.missingRates.length === c.lines.length ? (
           <button class="link" onClick={goRates}>{t('noRates')}</button>
         ) : (
@@ -286,13 +289,13 @@ function JobPanel({ onPreview, onQuote, goRates }: { onPreview: (w: WallItem) =>
                   </span>
                 </div>
                 <div class="it-actions">
-                  <button class="btn sm" onClick={() => { set((st) => editItem(st, it.id)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Icon n="edit" size={18} /> {t('edit')}</button>
-                  {it.kind === 'wall' && <button class="btn sm" onClick={() => onPreview(it)}><Icon n="cube" size={18} /> {t('short3d')}</button>}
+                  <button class="btn sm icon" aria-label={t('edit')} title={t('edit')} onClick={() => { set((st) => editItem(st, it.id)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Icon n="edit" size={20} /></button>
+                  {it.kind === 'wall' && <button class="btn sm" data-testid="item-3d" onClick={() => onPreview(it)}><Icon n="cube" size={18} /> {t('short3d')}</button>}
                   {it.kind === 'wall' && <button class="btn sm" onClick={() => { set((st) => plasterFromWall(st, it.id)); window.scrollTo({ top: 0, behavior: 'smooth' }); }}><Icon n="plaster" size={18} /> {t('plasterThis')}</button>}
                   {confirm === it.id ? (
                     <button class="btn sm danger" onClick={() => { set((st) => removeItem(st, it.id)); setConfirm(null); }}><Icon n="trash" size={18} /> {t('yesDelete')}</button>
                   ) : (
-                    <button class="btn sm" onClick={() => setConfirm(it.id)}><Icon n="trash" size={18} /> {t('delete')}</button>
+                    <button class="btn sm icon" aria-label={t('delete')} title={t('delete')} onClick={() => setConfirm(it.id)}><Icon n="trash" size={20} /></button>
                   )}
                 </div>
               </li>
@@ -345,7 +348,6 @@ function LiveBar({ item }: { item: Item }) {
     <button class="livebar" data-testid="livebar" onClick={() => document.querySelector('[data-testid=result]')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
       {item.kind === 'wall' && <span><b>{fmtNum(o.bricks, lang)}</b> {t('bricks')}</span>}
       <span><b>{fmtNum(o.cementBags, lang)}</b> {t('u_bag')}</span>
-      <span><b>{fmtNum(o.sandCft, lang, 0)}</b> {t('u_cft')} {t('sand')}</span>
       {c.total > 0 && <span class="lb-money">{fmtMoney(c.total, lang)}</span>}
     </button>
   );
