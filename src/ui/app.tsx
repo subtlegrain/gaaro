@@ -8,6 +8,7 @@ import { RatesScreen } from './rates';
 import { AssumptionsScreen } from './assumptions';
 import { Icon } from './icons';
 import { PreviewSheet } from './preview';
+import { QuoteSheet } from './quote';
 import type { WallItem } from '../core/types';
 import { initialLang, rememberLang, type Key } from '../core/i18n';
 
@@ -56,7 +57,6 @@ function Shell() {
     { k: 'rates', icon: 'rate', key: 'nav_rates' },
     { k: 'assume', icon: 'rules', key: 'nav_assume' }
   ];
-  void quote;
   return (
     <>
       <header class="top">
@@ -83,6 +83,7 @@ function Shell() {
         {tab === 'assume' && <AssumptionsScreen />}
         <footer class="disclaimer">{t('disclaimer')}</footer>
       </main>
+      {quote && <QuoteSheet onClose={() => setQuote(false)} />}
       {preview && <PreviewSheet item={preview} onClose={() => setPreview(null)} />}
       <nav class="bottom">
         {tabs.map((x) => (
