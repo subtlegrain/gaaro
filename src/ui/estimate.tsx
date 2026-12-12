@@ -83,7 +83,7 @@ function WallForm({ d, setDraft }: { d: WallItem; setDraft: SetDraft }) {
     <>
       <DimInput id="wall-L" label={t('length')} mm={d.L} unit={unit} onChange={(L) => setDraft({ L })} />
       <DimInput id="wall-H" label={t('height')} mm={d.H} unit={unit} onChange={(H) => setDraft({ H })} />
-      <Chips label={t('thickness')} value={d.thick} onChange={(thick) => setDraft({ thick })}
+      <Chips label={t('thickness')} value={d.thick} onChange={(thick) => setDraft({ thick, mortarSand: thick === 'half' ? 4 : 6 })}
         options={thicks.map((k) => ({ v: k, label: fmtInch(THICK_INCH[k], lang), sub: t(('thick_' + k) as Key), testid: 'thick-' + k }))} />
       <Openings ops={d.openings} onChange={(fn) => setDraft((cur) => ({ openings: fn((cur as WallItem).openings ?? []) }))} />
       <RatioChips value={d.mortarSand} onChange={(mortarSand) => setDraft({ mortarSand })} />
@@ -216,7 +216,7 @@ function Result({ item, onPreview, goRates }: { item: Item; onPreview: (w: WallI
   }
   const m = estimateItem(item, a);
   const o = toOrder(m, a);
-  const c = costOrder(o, s.prices, 0, a);
+  const c = costOrder(o, s.prices);
   const over = item.kind === 'wall' ? estimateWall(item, a).overOpen : item.kind === 'plaster' ? estimatePlaster(item, a).overOpen : false;
   let area = '';
   if (item.kind === 'wall') {
@@ -312,7 +312,7 @@ function JobPanel({ onPreview, onQuote, goRates }: { onPreview: (w: WallItem) =>
               {jc.costing.lines.map((l) => (
                 <tr>
                   <th>{t(l.key === 'bricks' ? 'bricks' : l.key)}</th>
-                  <td>{fmtNum(l.qty, lang, l.unit === 'tipper' || l.unit === 'm3' ? 2 : 1)} {t(('u_' + l.unit) as Key)}</td>
+                  <td>{fmtNum(l.qty, lang, l.unit === 'tipper' || l.unit === 'thousand' ? 2 : 1)} {t(('u_' + l.unit) as Key)}</td>
                   <td class="amt">{l.rate > 0 ? fmtMoney(l.amount, lang) : <button class="link" onClick={goRates}>{t('noRates')}</button>}</td>
                 </tr>
               ))}
@@ -340,7 +340,7 @@ function LiveBar({ item }: { item: Item }) {
   }, [empty]);
   if (empty || resultVisible) return null;
   const o = toOrder(estimateItem(item, a), a);
-  const c = costOrder(o, s.prices, 0, a);
+  const c = costOrder(o, s.prices);
   return (
     <button class="livebar" data-testid="livebar" onClick={() => document.querySelector('[data-testid=result]')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
       {item.kind === 'wall' && <span><b>{fmtNum(o.bricks, lang)}</b> {t('bricks')}</span>}

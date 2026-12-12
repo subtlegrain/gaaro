@@ -24,21 +24,21 @@ describe('quote', () => {
     expect(q.lines[0].amount).toBe('रु १५,५३४');
   });
   it('total = sum of lines', () => {
-    // 15,534 + 2,550 + sand 0.45018 m³ × 1.05 = 0.47269 m³ = 16.693 cft = 0.16693 tipper × 15,000 = 2,503.91 + 5,000
+    // 15,534 + 2 bags × 850 = 1,700 + sand 13.983 cft = 0.13983 tipper × 15,000 = 2,097.45 → 2,097 + 5,000
     expect(q.totalPaisa).toBe(q.lines.reduce((s, l) => s + l.amountPaisa, 0));
-    expect(q.totalPaisa).toBe(1553400 + 255000 + 250391 + 500000);
+    expect(q.totalPaisa).toBe(1553400 + 170000 + 209700 + 500000);
   });
   it('plain text for Viber/WhatsApp', () => {
     const txt = quoteText(q);
     expect(txt).toContain('कोटेशन — रामको घर');
     expect(txt).toContain('मिति: २०८२ पुस १२');
     expect(txt).toContain('• इँटा: ८६३ गोटा × रु १८ = रु १५,५३४');
-    expect(txt).toContain('जम्मा: रु २५,५८७.९१');
+    expect(txt).toContain('जम्मा: रु २४,३३१');
     expect(txt.trim().endsWith('अनुमान मात्र — संरचनाको लागि इन्जिनियरसँग सल्लाह गर्नुहोस्')).toBe(true);
   });
   it('English', () => {
     const txt = quoteText(buildQuote(job, prices, A, { ...settings, lang: 'en' }, new Date(2025, 11, 27, 10)));
     expect(txt).toContain('Date: 12 Poush 2082');
-    expect(txt).toContain('Total: Rs 25,587.91');
+    expect(txt).toContain('Total: Rs 24,331');
   });
 });

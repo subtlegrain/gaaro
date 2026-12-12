@@ -2,7 +2,7 @@
 // no per-wall brick numbers are hardcoded anywhere.
 import { Assumptions, bagVolumeM3 } from './assumptions';
 import type { Item, Opening, PlasterItem, Prices, SlabItem, WallItem, WallThick, Job } from './types';
-import { m3ToCft, cftToM3 } from './units';
+import { m3ToCft, cftToM3, m2ToSqft } from './units';
 
 export const THICK_INCH: Record<WallThick, number> = { half: 4, one: 9, oneHalf: 14 };
 
@@ -57,7 +57,7 @@ export interface WallResult extends Materials {
  *   one brick with its share of mortar occupies (L+j)(W+j)(H+j);
  *   the wall's nominal volume is net face area × (built thickness + j).
  *   bricks = nominal volume ÷ unit volume
- *   wet mortar = nominal volume − bricks × bare brick volume
+ *   wet mortar = net face × built thickness − bricks × bare brick volume
  *   dry mortar = wet × dry factor, split 1 : x into cement and sand.
  */
 export function estimateWall(w: WallItem, a: Assumptions): WallResult {
@@ -73,7 +73,9 @@ export function estimateWall(w: WallItem, a: Assumptions): WallResult {
   const unit = (bl + j) * (bw + j) * (bh + j);
   const bricksPerM3 = 1 / unit;
   const bricks = nominalM3 / unit;
-  const mortarWetM3 = Math.max(0, nominalM3 - bricks * bl * bw * bh);
+  // Mortar is the built wall (net face × actual thickness) less the bricks; the extra joint
+  // in nominalM3 belongs to the next wall/brick and is only used to count bricks.
+  const mortarWetM3 = Math.max(0, netM2 * T - bricks * bl * bw * bh);
   const mortarDryM3 = mortarWetM3 * a.mortarDryFactor;
   const r = w.mortarSand;
   const cementM3 = mortarDryM3 / (1 + r);
@@ -168,38 +170,45 @@ export function toOrder(m: Materials, a: Assumptions): Order {
   };
 }
 
+export type LabourMode = 'days' | 'sqft' | 'thousand';
+
 export interface CostLine {
   key: 'bricks' | 'cement' | 'sand' | 'aggregate' | 'labour';
   qty: number;
-  unit: 'piece' | 'bag' | 'tipper' | 'm3' | 'day';
+  unit: 'piece' | 'bag' | 'tipper' | 'cft' | 'day' | 'sqft' | 'thousand';
   rate: number; // paisa per unit
-  amount: number; // paisa
+  amount: number; // paisa, whole rupees
 }
 
 export interface Costing {
   lines: CostLine[];
   total: number; // paisa
+  materialTotal: number;
+  labourTotal: number;
   missingRates: CostLine['key'][];
 }
 
-/** Costs from the order quantities. Every amount is rounded to whole paisa. */
-export function costOrder(o: Order, prices: Prices, labourDays: number, a: Assumptions): Costing {
+export interface LabourCharge { qty: number; unit: 'day' | 'sqft' | 'thousand'; rate: number }
+
+/** Every line is rounded to whole rupees (kept in paisa), so the quote adds up by hand. */
+export const rupeeRound = (paisa: number) => Math.round(paisa / 100) * 100;
+
+export function costOrder(o: Order, prices: Prices, labour?: LabourCharge): Costing {
   const lines: CostLine[] = [];
   const missing: CostLine['key'][] = [];
-  const push = (l: CostLine) => {
+  const push = (l: Omit<CostLine, 'amount'>) => {
     if (l.qty <= 0) return;
     if (l.rate <= 0) missing.push(l.key);
-    lines.push(l);
+    lines.push({ ...l, amount: rupeeRound(l.qty * l.rate) });
   };
-  push({ key: 'bricks', qty: o.bricks, unit: 'piece', rate: prices.brick, amount: Math.round(o.bricks * prices.brick) });
-  push({ key: 'cement', qty: o.cementBags, unit: 'bag', rate: prices.cement, amount: Math.round(o.cementBags * prices.cement) });
-  const sandQty = prices.sandUnit === 'tipper' ? o.sandTipper : o.sandM3;
-  push({ key: 'sand', qty: sandQty, unit: prices.sandUnit, rate: prices.sand, amount: Math.round(sandQty * prices.sand) });
-  const aggQty = prices.aggUnit === 'tipper' ? o.aggTipper : o.aggM3;
-  push({ key: 'aggregate', qty: aggQty, unit: prices.aggUnit, rate: prices.aggregate, amount: Math.round(aggQty * prices.aggregate) });
-  push({ key: 'labour', qty: labourDays, unit: 'day', rate: prices.labourDay, amount: Math.round(labourDays * prices.labourDay) });
-  void a;
-  return { lines, total: lines.reduce((s, l) => s + l.amount, 0), missingRates: missing };
+  push({ key: 'bricks', qty: o.bricks, unit: 'piece', rate: prices.brick });
+  push({ key: 'cement', qty: o.cementBags, unit: 'bag', rate: prices.cement });
+  push({ key: 'sand', qty: prices.sandUnit === 'tipper' ? o.sandTipper : o.sandCft, unit: prices.sandUnit, rate: prices.sand });
+  push({ key: 'aggregate', qty: prices.aggUnit === 'tipper' ? o.aggTipper : o.aggCft, unit: prices.aggUnit, rate: prices.aggregate });
+  if (labour) push({ key: 'labour', ...labour });
+  const labourTotal = lines.filter((l) => l.key === 'labour').reduce((s, l) => s + l.amount, 0);
+  const total = lines.reduce((s, l) => s + l.amount, 0);
+  return { lines, total, materialTotal: total - labourTotal, labourTotal, missingRates: missing };
 }
 
 /** Job total: sum exact materials of every item, then add wastage and round once. */
@@ -207,7 +216,31 @@ export function jobMaterials(job: Job, a: Assumptions): Materials {
   return job.items.reduce((s, it) => addMaterials(s, estimateItem(it, a)), ZERO);
 }
 
-export function costJob(job: Job, prices: Prices, a: Assumptions): { order: Order; costing: Costing } {
+/**
+ * What a ठेक्का is measured on:
+ *  sqft  = wall net face (one side) + plaster area (each side counted) + slab/floor plan area
+ *  bricks = bricks laid (before wastage — the mistri is paid for what goes in the wall)
+ */
+export function labourBasis(job: Job, a: Assumptions): { sqft: number; bricks: number } {
+  let m2 = 0, bricks = 0;
+  for (const it of job.items) {
+    if (it.kind === 'wall') { const r = estimateWall(it, a); m2 += r.netM2; bricks += r.bricks; }
+    else if (it.kind === 'plaster') m2 += estimatePlaster(it, a).areaM2;
+    else m2 += (it.L / 1000) * (it.W / 1000);
+  }
+  return { sqft: m2ToSqft(m2), bricks };
+}
+
+export function jobLabour(job: Job, prices: Prices, a: Assumptions): LabourCharge {
+  const mode = job.labourMode ?? 'days';
+  if (mode === 'days') return { qty: job.labourDays, unit: 'day', rate: prices.labourDay };
+  const b = labourBasis(job, a);
+  if (mode === 'sqft') return { qty: Math.round(b.sqft * 10) / 10, unit: 'sqft', rate: job.contractRate ?? 0 };
+  return { qty: Math.round(b.bricks) / 1000, unit: 'thousand', rate: job.contractRate ?? 0 };
+}
+
+export function costJob(job: Job, prices: Prices, a: Assumptions): { order: Order; costing: Costing; labour: LabourCharge } {
   const order = toOrder(jobMaterials(job, a), a);
-  return { order, costing: costOrder(order, prices, job.labourDays, a) };
+  const labour = jobLabour(job, prices, a);
+  return { order, labour, costing: costOrder(order, prices, labour) };
 }

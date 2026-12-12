@@ -2,7 +2,7 @@
 import { Assumptions, DEFAULT_ASSUMPTIONS, sanitizeAssumptions } from './assumptions';
 import type { Lang } from './format';
 import { EMPTY_PRICES, Item, Job, Kind, PlasterItem, Prices, SlabItem, WallItem } from './types';
-import { ftInToMm } from './units';
+import { ftInToMm, CFT_PER_M3 } from './units';
 
 export type UnitMode = 'ftin' | 'm';
 
@@ -70,11 +70,11 @@ export function currentJob(s: AppState): Job | null {
 }
 
 export function newJob(s: AppState, name: string, owner = ''): AppState {
-  const job: Job = { id: uid(), name: name.trim(), owner: owner.trim(), createdAt: Date.now(), items: [], labourDays: 0 };
+  const job: Job = { id: uid(), name: name.trim(), owner: owner.trim(), createdAt: Date.now(), items: [], labourDays: 0, labourMode: 'days', contractRate: 0 };
   return { ...s, jobs: [job, ...s.jobs], currentJobId: job.id, editingId: null };
 }
 
-export function updateJob(s: AppState, id: string, patch: Partial<Pick<Job, 'name' | 'owner' | 'labourDays'>>): AppState {
+export function updateJob(s: AppState, id: string, patch: Partial<Pick<Job, 'name' | 'owner' | 'labourDays' | 'labourMode' | 'contractRate'>>): AppState {
   return { ...s, jobs: s.jobs.map((j) => (j.id === id ? { ...j, ...patch } : j)) };
 }
 
@@ -153,13 +153,29 @@ export function hydrate(raw: unknown): AppState {
   const jobs = Array.isArray(r.jobs) ? r.jobs.filter((j) => j && typeof j.id === 'string' && Array.isArray(j.items)) : [];
   return {
     ...d,
-    jobs: jobs.map((j) => ({ ...j, labourDays: Number(j.labourDays) || 0, owner: j.owner ?? '', name: j.name ?? '' })),
+    jobs: jobs.map((j) => ({
+      ...j, labourDays: Number(j.labourDays) || 0, owner: j.owner ?? '', name: j.name ?? '',
+      labourMode: j.labourMode === 'sqft' || j.labourMode === 'thousand' ? j.labourMode : 'days',
+      contractRate: Number(j.contractRate) || 0
+    })),
     currentJobId: jobs.some((j) => j.id === r.currentJobId) ? r.currentJobId! : jobs[0]?.id ?? null,
-    prices: { ...d.prices, ...(r.prices ?? {}) },
+    prices: migratePrices({ ...d.prices, ...(r.prices ?? {}) }),
     assumptions: sanitizeAssumptions(r.assumptions),
     settings: { ...d.settings, ...(r.settings ?? {}) },
     drafts: { ...d.drafts, ...(r.drafts ?? {}) },
     kind: r.kind === 'plaster' || r.kind === 'slab' ? r.kind : 'wall',
     editingId: null
   };
+}
+
+/** Older versions priced sand/aggregate per m³; convert those to per cft (1 m³ = 35.3147 cft). */
+export function migratePrices(p: Prices): Prices {
+  const out = { ...p };
+  const fix = (u: 'sandUnit' | 'aggUnit', k: 'sand' | 'aggregate') => {
+    if ((out[u] as string) === 'm3') { out[k] = Math.round(out[k] / CFT_PER_M3); out[u] = 'cft'; }
+    else if (out[u] !== 'tipper' && out[u] !== 'cft') out[u] = 'tipper';
+  };
+  fix('sandUnit', 'sand');
+  fix('aggUnit', 'aggregate');
+  return out;
 }

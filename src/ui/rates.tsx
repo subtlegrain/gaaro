@@ -29,7 +29,7 @@ export function RatesScreen() {
   const { s, set, t } = useApp();
   const p = s.prices;
   const setP = (patch: Partial<Prices>) => set((st) => ({ ...st, prices: { ...st.prices, ...patch } }));
-  const unitOpts = [{ v: 'tipper' as BulkUnit, label: t('perTipper') }, { v: 'm3' as BulkUnit, label: t('perM3') }];
+  const unitOpts = [{ v: 'tipper' as BulkUnit, label: t('perTipper') }, { v: 'cft' as BulkUnit, label: t('perCft') }];
   const fields: { k: 'brick' | 'cement' | 'labourDay'; key: Key }[] = [
     { k: 'brick', key: 'rate_brick' },
     { k: 'cement', key: 'rate_cement' }
