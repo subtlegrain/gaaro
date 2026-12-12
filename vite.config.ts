@@ -9,7 +9,6 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: false,
-      includeAssets: ['icon.svg'],
       manifest: {
         name: 'गारो — इँटा, सिमेन्ट, बालुवा हिसाब',
         short_name: 'गारो',
